@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="template_payment_custom">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                
+                <t t-set="company" t-value="doc.company_id"/>
+
+                <t t-call="base_custom_report.custom_external_layout">
+                    
+                    <style type="text/css">
+                        .pay-table { width:100%; border-collapse:collapse; margin-top:10px; margin-bottom:20px; }
+                        .pay-table th { padding:6px; border:1px solid #000; background-color:#f0f0f0; text-align:left; font-size:13px; }
+                        .pay-table td { padding:6px; border:1px solid #000; vertical-align:middle; font-size:13px; }
+                        .text-center { text-align:center; }
+                        .text-right { text-align:right; }
+                        
+                        /* Trik CSS Currency Bypass */
+                        .cur-EUR::before { content: "\20AC"; }
+                        .cur-GBP::before { content: "\00A3"; }
+                        .cur-JPY::before { content: "\00A5"; }
+                        .cur-CNY::before { content: "\00A5"; }
+                    </style>
+
+                    <div class="row" style="margin-bottom: 20px; align-items: center;">
+                        <div class="col-7" style="font-size:28px !important; font-weight:700; color:#102e5f; letter-spacing:-0.5px;">
+                            <t t-if="doc.payment_type == 'outbound'">PAYMENT VOUCHER</t>
+                            <t t-elif="doc.payment_type == 'inbound'">OFFICIAL RECEIPT</t>
+                            <t t-else="">PAYMENT DOCUMENT</t>
+                        </div>
+                        <div class="col-5" style="text-align: right;">
+                            <div style="display: inline-block; text-align: right; width: 250px;">
+                                <span t-field="doc.name" t-options="{'widget': 'barcode', 'symbology': 'Code128', 'width': 600, 'height': 100, 'img_style': 'width:100%; height:40px;'}"/>
+                                <div style="font-size: 12px; letter-spacing: 2px; font-family: monospace; font-weight: bold; margin-top: 4px;">
+                                    *<span t-esc="doc.name"/>*
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row" style="margin-bottom: 15px; font-size: 13px; line-height: 1.6;">
+                        <div class="col-6" style="padding-right: 15px;">
+                            <div style="font-weight:700; color:#555555; margin-bottom:3px;">
+                                <t t-if="doc.payment_type == 'outbound'">Paid To (Vendor):</t>
+                                <t t-if="doc.payment_type == 'inbound'">Received From (Customer):</t>
+                            </div>
+                            <div style="font-size:15px; font-weight:700;"><span t-esc="(doc.partner_id.name or 'N/A').upper()"/></div>
+                            <div><span t-field="doc.partner_id.street"/></div>
+                            <div t-if="doc.partner_id.city"><span t-field="doc.partner_id.city"/></div>
+                            <div style="margin-top: 4px;"><strong>NPWP:</strong> <span t-esc="(doc.partner_id.vat) or '-'"/></div>
+                        </div>
+                        <div class="col-6" style="padding-left: 30px; border-left: 1px dashed #cccccc;">
+                            <div><strong>Payment Date:</strong> <span t-field="doc.date" t-options='{"widget":"date","format":"dd/MM/yyyy"}'/></div>
+                            <div><strong>Payment Journal:</strong> <span t-field="doc.journal_id.name"/></div>
+                            <div t-if="doc.payment_method_line_id"><strong>Method:</strong> <span t-field="doc.payment_method_line_id.name"/></div>
+                            <div style="margin-top: 4px;"><strong>Memo / Ref:</strong> <span t-field="doc.ref"/></div>
+                        </div>
+                    </div>
+
+                    <table class="pay-table">
+                        <thead>
+                            <tr>
+                                <th style="width:5%;" class="text-center">No</th>
+                                <th style="width:30%;">Bill / Invoice Number</th>
+                                <th style="width:15%;">Bill Date</th>
+                                <th>Vendor / Customer Ref</th>
+                                <th style="width:20%;" class="text-right">Bill Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-set="line_no" t-value="0"/>
+                            <t t-if="doc.source_bill_ids">
+                                <t t-foreach="doc.source_bill_ids" t-as="bill">
+                                    <t t-set="line_no" t-value="line_no + 1"/>
+                                    <tr>
+                                        <td class="text-center"><span t-esc="line_no"/></td>
+                                        <td><span t-field="bill.name"/></td>
+                                        <td><span t-field="bill.invoice_date" t-options='{"widget":"date","format":"dd/MM/yyyy"}'/></td>
+                                        <td><span t-field="bill.ref"/></td>
+                                        <td class="text-right">
+                                            <t t-if="bill.currency_id.name in ['EUR', 'GBP', 'JPY', 'CNY']">
+                                                <span t-attf-class="cur-{{ bill.currency_id.name }}" style="font-weight:bold; margin-right:4px;"/>
+                                            </t>
+                                            <t t-else="">
+                                                <span t-field="bill.currency_id.symbol" style="font-weight:bold; margin-right:4px;"/>
+                                            </t>
+                                            <span t-field="bill.amount_total" t-options='{"widget":"float","precision": 2}'/>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </t>
+                            <t t-else="">
+                                <tr>
+                                    <td class="text-center">1</td>
+                                    <td colspan="3"><span t-esc="doc.ref or 'Direct Payment'"/></td>
+                                    <td class="text-right">
+                                        <t t-if="doc.currency_id.name in ['EUR', 'GBP', 'JPY', 'CNY']">
+                                            <span t-attf-class="cur-{{ doc.currency_id.name }}" style="font-weight:bold; margin-right:4px;"/>
+                                        </t>
+                                        <t t-else="">
+                                            <span t-field="doc.currency_id.symbol" style="font-weight:bold; margin-right:4px;"/>
+                                        </t>
+                                        <span t-field="doc.amount" t-options='{"widget":"float","precision": 2}'/>
+                                    </td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+
+                    <div class="row" style="margin-top: 15px; page-break-inside: avoid;">
+                        <div class="col-7">
+                            <div style="font-size: 12px; padding-right: 20px; font-style: italic;">
+                                <strong>Terbilang (Say):</strong><br/>
+                                <span style="text-transform: capitalize; border-bottom: 1px dashed #000; display: inline-block; margin-top: 5px;">
+                                    # <span t-esc="doc.currency_id.amount_to_text(doc.amount)"/> #
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-5">
+                            <table style="width:100%; border-collapse:collapse; border:1px solid #000;">
+                                <tr>
+                                    <td style="padding:8px; font-weight:bold; background-color: #f0f0f0; border-right:none; font-size:14px;">Total Paid</td>
+                                    <td class="text-right" style="padding:8px; font-weight:bold; background-color: #f0f0f0; border-left:none; font-size:14px;">
+                                        <t t-if="doc.currency_id.name in ['EUR', 'GBP', 'JPY', 'CNY']">
+                                            <span t-attf-class="cur-{{ doc.currency_id.name }}" style="font-weight:bold; margin-right:4px;"/>
+                                        </t>
+                                        <t t-else="">
+                                            <span t-field="doc.currency_id.symbol" style="font-weight:bold; margin-right:4px;"/>
+                                        </t>
+                                        <span t-field="doc.amount" t-options='{"widget": "float", "precision": 2}'/>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div style="clear: both; padding-top: 40px; page-break-inside: avoid;">
+                        <t t-set="signature_data" t-value="doc.get_tier_signature_data()"/>
+                        <t t-call="base_custom_report_tier_validation.dynamic_signature_block"/>
+                    </div>
+
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
